@@ -318,50 +318,9 @@ async function consturctServer(moduleDefs) {
    */
   app.use(cache('2 minutes', (_, res) => res.statusCode === 200));
 
-  /**
-   * ============================================================
-   * 播放地址改写中间件
-   * ============================================================
-   *
-   * 酷狗返回的音频地址是 `http://fs.*.kugou.com/...` 的明文地址。
-   * HTTPS 页面里浏览器会把这类子资源自动升级到 HTTPS，而酷狗 CDN
-   * 443 端口的证书与域名不匹配，播放会卡在 TLS 握手阶段，表现为
-   * 「点播放没反应 / 进度条不动」。
-   *
-   * 这里把 `http(s)://fs.<节点>.kugou.com/` 统一改写为自己的域名下的
-   * 音频反代路径，由反代以合法证书提供音频字节，不再依赖酷狗 CDN 的 443。
-   *
-   * 目标地址可用环境变量 `KUGOU_AUDIO_PROXY_BASE` 覆盖。
-   */
-  const audioProxyBase = (
-    process.env.KUGOU_AUDIO_PROXY_BASE || 'https://www.265255.xyz/api/kg-audio'
-  ).replace(/\/+$/, '');
-
-  const rewriteAudioUrl = (text) =>
-    text.replace(/https?:\/\/(fs\.[a-z0-9.-]+\.kugou\.com)\//gi, `${audioProxyBase}/$1/`);
-
-  const rewriteValue = (value) => {
-    if (typeof value === 'string') return rewriteAudioUrl(value);
-    if (Array.isArray(value)) return value.map(rewriteValue);
-    if (value && typeof value === 'object' && !Buffer.isBuffer(value)) {
-      for (const key of Object.keys(value)) {
-        value[key] = rewriteValue(value[key]);
-      }
-    }
-    return value;
-  };
-
-  // 注册在缓存中间件之后：请求先经过这里再到模块路由，
-  // 因此缓存里存下的也是已经改写过的响应体。
-  app.use((req, res, next) => {
-    const send = res.send.bind(res);
-    res.send = (body) => {
-      if (typeof body === 'string') return send(rewriteAudioUrl(body));
-      if (body && typeof body === 'object' && !Buffer.isBuffer(body)) return send(rewriteValue(body));
-      return send(body);
-    };
-    next();
-  });
+  // 播放地址改写为本站音频反代（实现见 util/audioProxyRewrite）。
+  // 放在缓存之后、动态路由之前，缓存与实际响应都是改写后的地址。
+  app.use(require('./util/audioProxyRewrite').createAudioProxyRewrite());
 
   /**
    * ============================================================
