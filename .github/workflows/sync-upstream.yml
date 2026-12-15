@@ -87,6 +87,17 @@ jobs:
           echo "changed=true" >> $GITHUB_OUTPUT
           echo "force=$FORCE"  >> $GITHUB_OUTPUT
 
+      - name: 校验音频反代补丁仍在且语法正确
+        run: |
+          set -euo pipefail
+          # -X theirs 自动解冲突时可能用上游 server.js 覆盖掉挂载行；
+          # reset 强制对齐会删除独立补丁文件。任一情况都在推送前失败，
+          # 远端 main 保持上一个可用版本，不会把丢补丁的代码发上去。
+          test -f util/audioProxyRewrite.js
+          grep -q "createAudioProxyRewrite" server.js
+          node --check server.js
+          node --check util/audioProxyRewrite.js
+
       - name: 推送到你的 main
         if: steps.merge.outputs.changed == 'true'
         run: |
