@@ -97,6 +97,10 @@ jobs:
           grep -q "createAudioProxyRewrite" server.js
           node --check server.js
           node --check util/audioProxyRewrite.js
+          # 日志打码同样不能被上游覆盖：凭证参数不能原样进日志
+          test -f util/redactUrl.js
+          grep -q "redactUrl(decode(req.originalUrl))" server.js
+          node --check util/redactUrl.js
 
       - name: 推送到你的 main
         if: steps.merge.outputs.changed == 'true'

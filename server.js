@@ -322,6 +322,9 @@ async function consturctServer(moduleDefs) {
   // 放在缓存之后、动态路由之前，缓存与实际响应都是改写后的地址。
   app.use(require('./util/audioProxyRewrite').createAudioProxyRewrite());
 
+  // 日志打码：query 里的 cookie/token/userid/dfid 不能原样进日志（实现见 util/redactUrl）。
+  const redactUrl = require('./util/redactUrl');
+
   /**
    * ============================================================
    * 动态路由注册
@@ -395,7 +398,7 @@ async function consturctServer(moduleDefs) {
         });
 
         // 请求成功日志
-        console.log('[OK]', decode(req.originalUrl));
+        console.log('[OK]', redactUrl(decode(req.originalUrl)));
 
         // Step 6: 处理模块返回的 Cookie
         // 将模块设置的 Cookie 通过 Set-Cookie 响应头写回客户端
@@ -429,7 +432,7 @@ async function consturctServer(moduleDefs) {
         const moduleResponse = e;
 
         // 错误日志
-        console.log('[ERR]', decode(req.originalUrl), {
+        console.log('[ERR]', redactUrl(decode(req.originalUrl)), {
           status: moduleResponse.status,
           body: moduleResponse.body,
         });
